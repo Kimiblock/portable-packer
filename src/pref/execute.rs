@@ -36,24 +36,37 @@ impl super::OperationMode {
 				};
 
 				let workers = {
-					let mut workers = vec![];
+					/*
+						Use JoinSet here to prevent too many open files
+
+						Each io::copy is 2 fds open, we need to keep it
+						under 1024.
+					*/
+					let mut workers = tokio::task::JoinSet::<std::io::Result<()>>::new();
 
 					for file in file_list {
-						workers.push(
-							tokio::spawn(
-								file
-									.copy(pkgdir.clone())
-							)
+						if workers.len() >= 128 {
+							if let Some(v) = workers
+								.join_next()
+								.await
+							{
+								v
+									.expect("Could not wait for queue")
+									.expect("Could not copy from source")
+							};
+						};
+
+						workers.spawn(
+							file
+								.copy(pkgdir.clone())
 						);
 					};
 
 					workers
 				};
 
-				for worker in workers {
+				for worker in workers.join_all().await {
 					worker
-						.await
-						.expect("Could not spawn copy task")
 						.expect("Could not copy from source")
 				};
 
