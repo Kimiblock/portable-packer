@@ -191,7 +191,9 @@ async fn mpris_stub(
 	};
 
 	for name in mpris {
-		let path = desktop_path.join(name);
+		let path = desktop_path.join(
+			format!("{name}.desktop")
+		);
 
 		println!("Installing desktop file stub to {path:?}");
 
