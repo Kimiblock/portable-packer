@@ -110,10 +110,20 @@ async fn post_install (object: impl crate::distro::post_install::traits::PostIns
 
 	object.desktop_file(
 		sandbox_id.clone(),
-		options.desktop_file,
+		&options.desktop_file,
 	)
 		.await
 		.expect("Could not install or remove .desktop file");
+
+	/*
+		Must run after desktop_file because it nukes the applications dir
+	*/
+	object.mpris_stub(
+		&options.desktop_file,
+		&options.config.advanced.mpris_names,
+	)
+		.await
+		.expect("Could not install stub MPRIS launcher");
 
 	object.dbus_service(
 		sandbox_id.clone(),
