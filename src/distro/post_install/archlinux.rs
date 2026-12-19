@@ -191,12 +191,16 @@ async fn mpris_stub(
 	};
 
 	for name in mpris {
+		let path = desktop_path.join(name);
+
+		println!("Installing desktop file stub to {path:?}");
+
 		let mut file = tokio::fs::OpenOptions::new()
 			.read(false)
 			.write(true)
 			.create_new(true)
 			.open(
-				desktop_path.join(name)
+				path
 			)
 			.await
 			.map_err(ArchError::MprisIOError)
