@@ -151,6 +151,10 @@ async fn mpris_stub(
 	desktop_file:	&std::path::PathBuf,
 	pkgdir:		&std::path::PathBuf,
 ) -> Result<(), ArchError> {
+	if mpris.is_empty() {
+		return Ok(());
+	}
+
 	let content = {
 		let mut desktop_file = tokio::fs::OpenOptions::new()
 			.read(true)
