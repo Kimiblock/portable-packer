@@ -62,7 +62,7 @@ pub async fn get_pref() -> super::OperationMode {
 	};
 
 	let mut mode: Option<OpMode> = None;
-	let mut config: Option<super::config::Config> = None;
+	let mut config: Option<portable_config::Config> = None;
 	let mut config_fs: Option<super::PortableConfig> = None;
 	let mut distro: Option<(Distro, Distro)> = None;
 	let mut desktop_path: Option<std::path::PathBuf> = None;
@@ -119,24 +119,55 @@ pub async fn get_pref() -> super::OperationMode {
 			"--config"		=> {
 				eprintln!("Legacy configuration is deprecated in Portable 14");
 
-				let path: std::path::PathBuf = args.next().expect("Expected path after --config").into();
+				let path: std::path::PathBuf = args
+					.next()
+					.expect("Expected path after --config")
+					.into();
 				config_fs = Some(
 					super::PortableConfig::Legacy(path.to_path_buf())
 				);
 
+				let file = tokio::fs::OpenOptions::new()
+					.read(true)
+					.write(false)
+					.create(false)
+					.open(&path)
+					.await
+					.expect("Could not open configuration");
+
 				config = Some(
-					super::config_legacy::get(&path)
+					portable_config::Config::from_bash_file(
+						file,
+					)
 						.await
+						.expect("Could not parse configuration")
 				)
 
 			}
 			"--config-ng"		=> {
-				let path: std::path::PathBuf = args.next().expect("Expected path after --config-ng").into();
+				let path: std::path::PathBuf = args
+					.next()
+					.expect("Expected path after --config-ng")
+					.into();
 				config_fs = Some(
 					super::PortableConfig::Modern(path.to_path_buf())
 				);
 
-				config = Some(super::config_toml::get(&path).await)
+				let file = tokio::fs::OpenOptions::new()
+					.read(true)
+					.write(false)
+					.create(false)
+					.open(&path)
+					.await
+					.expect("Could not open configuration");
+
+				config = Some(
+					portable_config::Config::from_toml_file(
+						file,
+					)
+						.await
+						.expect("Could not parse configuration")
+				)
 			}
 			"--desktop-file"	=> {
 				desktop_path = Some(

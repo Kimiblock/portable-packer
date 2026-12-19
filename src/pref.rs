@@ -1,7 +1,4 @@
 pub mod cmdline;
-pub mod config;
-pub mod config_toml;
-pub mod config_legacy;
 mod execute;
 
 #[derive(Debug)]
@@ -53,7 +50,7 @@ pub struct RuntimeOptions {
 
 		It represents a unique, fixed identity of a sandbox.
 	*/
-	pub config:		crate::pref::config::Config,
+	pub config:		portable_config::Config,
 
 	pub config_path:	PortableConfig,
 
