@@ -27,6 +27,14 @@ impl super::traits::PostInstall for ArchPost {
 	async fn binary(&self, app_id: std::sync::Arc<String>, overlay: bool) -> Result<String, Self::PostError> {
 		binary(self.pkgdir.to_path_buf(), self.pkgname.clone(), app_id.clone(), overlay).await
 	}
+	async fn mpris_stub(
+			&self,
+			desktop_file:	&std::path::PathBuf,
+			mpris:		&Vec<String>,
+		) -> Result<(), Self::PostError>
+	{
+		mpris_stub(mpris, desktop_file, &self.pkgdir).await
+	}
 	async fn gnome_shell(
 			&self,
 		) -> Result<(), Self::PostError>
@@ -38,7 +46,7 @@ impl super::traits::PostInstall for ArchPost {
 	async fn desktop_file(
 			&self,
 			app_id:		std::sync::Arc<String>,
-			desktop_path:	std::path::PathBuf,
+			desktop_path:	&std::path::PathBuf,
 		) -> Result<(), Self::PostError>
 	{
 		desktop_file(
@@ -107,6 +115,9 @@ impl super::traits::PostInstall for ArchPost {
 
 #[derive(thiserror::Error, Debug)]
 pub enum ArchError {
+	#[error("I/O error installing stub MPRIS .desktop files: {0}")]
+	MprisIOError(std::io::Error),
+
 	#[error("I/O error removing .desktop files: {0:#?}")]
 	DesktopFileRmIOError(std::io::Error),
 
@@ -133,6 +144,71 @@ pub enum ArchError {
 
 	#[error("I/O error installing config: {0:#?}")]
 	ConfigIOError(std::io::Error),
+}
+
+async fn mpris_stub(
+	mpris:		&Vec<String>,
+	desktop_file:	&std::path::PathBuf,
+	pkgdir:		&std::path::PathBuf,
+) -> Result<(), ArchError> {
+	let content = {
+		let mut desktop_file = tokio::fs::OpenOptions::new()
+			.read(true)
+			.write(false)
+			.mode(0o700)
+			.open(desktop_file)
+			.await
+			.map_err(ArchError::MprisIOError)
+			?;
+
+		let mut buffer = String::new();
+
+		use tokio::io::AsyncReadExt;
+
+		desktop_file
+			.read_to_string(&mut buffer)
+			.await
+			.map_err(ArchError::MprisIOError)
+			?;
+
+		buffer
+			.replace("Hidden=false", "")
+			.push_str("Hidden=true");
+
+		buffer
+	};
+
+	let desktop_path = {
+		let mut path = pkgdir.to_path_buf();
+		path.push("usr");
+		path.push("share");
+		path.push("applications");
+		path
+	};
+
+	for name in mpris {
+		let mut file = tokio::fs::OpenOptions::new()
+			.read(false)
+			.write(true)
+			.create_new(true)
+			.open(
+				desktop_path.join(name)
+			)
+			.await
+			.map_err(ArchError::MprisIOError)
+			?;
+
+		use tokio::io::AsyncWriteExt;
+
+		file.write(
+			content.as_bytes()
+		)
+			.await
+			.map_err(ArchError::MprisIOError)
+			?;
+	};
+
+	Ok(())
 }
 
 async fn binary(
@@ -235,7 +311,7 @@ async fn binary(
 async fn desktop_file(
 	pkgdir:		std::path::PathBuf,
 	app_id:		std::sync::Arc<String>,
-	desktop_file:	std::path::PathBuf,
+	desktop_file:	&std::path::PathBuf,
 ) -> Result<(), ArchError> {
 	let desktop_path = {
 		let mut path = pkgdir;
