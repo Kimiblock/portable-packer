@@ -175,11 +175,22 @@ async fn mpris_stub(
 			.map_err(ArchError::MprisIOError)
 			?;
 
-		buffer
-			.replace("Hidden=false", "")
-			.push_str("Hidden=true");
+		let mut lines = vec![];
 
-		buffer
+		for line in buffer.lines() {
+			if line.starts_with("Hidden=") {
+				println!("Skipping existing Hidden entry: {line}");
+				continue;
+			};
+
+			lines.push(line);
+
+			if line == "[Desktop Entry]" {
+				lines.push("Hidden=true");
+			};
+		};
+
+		lines.join("\n")
 	};
 
 	let desktop_path = {
