@@ -16,7 +16,7 @@ pub trait PostInstall: Send {
 	fn desktop_file(
 		&self,
 		app_id:		std::sync::Arc<String>,
-		desktop_file:	std::path::PathBuf,
+		desktop_file:	&std::path::PathBuf,
 	) -> impl std::future::Future<Output = Result<(), Self::PostError>> + Send;
 
 	/**
@@ -38,6 +38,15 @@ pub trait PostInstall: Send {
 	fn gnome_shell(
 		&self,
 	) -> impl std::future::Future<Output = Result<(), Self::PostError>> + Send;
+
+	/**
+		Install stub desktop files for MPRIS
+	*/
+	fn mpris_stub(
+		&self,
+		desktop_file:	&std::path::PathBuf,
+		mpris:		&Vec<String>,
+	) -> impl Future<Output = Result<(), Self::PostError>> + Send;
 
 	/**
 		Install a Portable config
